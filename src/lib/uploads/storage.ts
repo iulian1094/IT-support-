@@ -15,6 +15,9 @@ const SAFE_STORED_FILENAME_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|pdf)$/i;
 
 export function getUploadsDir(): string {
+  if (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.resolve("/tmp", "marelvi-uploads");
+  }
   return path.resolve(process.cwd(), "uploads");
 }
 

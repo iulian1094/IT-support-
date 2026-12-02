@@ -1,0 +1,7 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  DATABASE_URL = "file:./dev.db"
+  AUTH_SECRET = "marelvi-impex-srl-netlify-session-secret-2026"
