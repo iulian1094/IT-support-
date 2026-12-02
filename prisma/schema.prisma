@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // 1-line PostgreSQL migration: change provider to "postgresql" and update DATABASE_URL
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("EMPLOYEE") // EMPLOYEE | TECHNICIAN | ADMIN
+  department   String
+  specialty    String?  // FIELD_SUPPORT | INFRASTRUCTURE | GENERAL
+  createdAt    DateTime @default(now())
+
+  assignedAssets   Asset[]            @relation("AssetAssignedUser")
+  requestedTickets Ticket[]           @relation("TicketRequester")
+  assignedTickets  Ticket[]           @relation("TicketAssignee")
+  comments         TicketComment[]
+  attachments      TicketAttachment[]
+  activities       TicketActivity[]
+  deflectionEvents DeflectionEvent[]
+  authoredArticles KnowledgeArticle[]
+
+  @@index([role])
+}
+
+model Asset {
+  id             String    @id @default(cuid())
+  assetTag       String    @unique
+  name           String
+  category       String    // LAPTOPS | PCS | OFFICE_PRINTERS | DATECS_PRINTERS | NETWORKS | ROUTERS | FIREWALLS | SERVERS | DATA_STORAGE | VIDEO_CAMERAS
+  serialNumber   String    @unique
+  ipAddress      String?
+  macAddress     String?
+  location       String    // HQ_RADAUTI | WAREHOUSE | SERVICE_CENTER | REMOTE
+  assignedUserId String?
+  assignedUser   User?     @relation("AssetAssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  warrantyExpiry DateTime?
+  status         String    @default("ACTIVE") // ACTIVE | IN_REPAIR | SPARE | RETIRED
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tickets Ticket[]
+
+  @@index([category])
+  @@index([location])
+  @@index([status])
+  @@index([assignedUserId])
+}
+
+model Playbook {
+  id              String   @id @default(cuid())
+  category        String
+  slug            String   @unique
+  titleRo         String
+  titleEn         String
+  summaryRo       String
+  summaryEn       String
+  stepsJson       String   // JSON array of branching steps with { ro, en } strings, commands, safety callouts
+  deflectionCount Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  deflectionEvents DeflectionEvent[]
+
+  @@index([category])
+}
+
+model DeflectionEvent {
+  id         String   @id @default(cuid())
+  playbookId String
+  playbook   Playbook @relation(fields: [playbookId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  category   String
+  stepsTaken Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  @@index([category, createdAt])
+  @@index([playbookId])
+}
+
+model Ticket {
+  id                     String    @id @default(cuid())
+  ticketNumber           String    @unique
+  title                  String
+  description            String
+  category               String
+  priority               String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  status                 String    @default("NEW")    // NEW | IN_PROGRESS | WAITING_ON_USER | RESOLVED | CLOSED
+  location               String    // HQ_RADAUTI | WAREHOUSE | SERVICE_CENTER | REMOTE
+  requesterId            String
+  requester              User      @relation("TicketRequester", fields: [requesterId], references: [id])
+  assigneeId             String?
+  assignee               User?     @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assetId                String?
+  asset                  Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  slaDueAt               DateTime
+  troubleshootingLogJson String?   // JSON log of attempted Guided Troubleshooter steps
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  resolvedAt             DateTime?
+
+  comments    TicketComment[]
+  attachments TicketAttachment[]
+  activities  TicketActivity[]
+
+  @@index([status, priority])
+  @@index([category])
+  @@index([requesterId])
+  @@index([assigneeId])
+  @@index([assetId])
+  @@index([slaDueAt])
+}
+
+model TicketComment {
+  id         String   @id @default(cuid())
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  body       String
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model TicketAttachment {
+  id           String   @id @default(cuid())
+  ticketId     String
+  ticket       Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+model TicketActivity {
+  id         String   @id @default(cuid())
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  actionType String   // CREATED | STATUS_CHANGED | ASSIGNED | PRIORITY_CHANGED | COMMENT_ADDED | ESCALATED
+  oldValue   String?
+  newValue   String?
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model KnowledgeArticle {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  category    String
+  titleRo     String
+  titleEn     String
+  summaryRo   String
+  summaryEn   String
+  contentRo   String
+  contentEn   String
+  tagsJson    String   @default("[]")
+  isPublished Boolean  @default(true)
+  viewCount   Int      @default(0)
+  authorId    String?
+  author      User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+}
