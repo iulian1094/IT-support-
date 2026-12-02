@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
@@ -11,7 +11,6 @@ import {
   History,
   LayoutDashboard,
   LifeBuoy,
-  LogOut,
   Menu,
   Moon,
   PlusCircle,
@@ -35,7 +34,6 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { locale, dict, toggleLocale } = useLanguage();
   const p2 = getPhase2Dict(locale);
   const { theme, toggleTheme } = useTheme();
@@ -100,12 +98,6 @@ export function AppShell({
     },
   ].filter((item) => item.show);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
-  };
-
   const sidebarContent = (
     <div className="flex h-full flex-col bg-navy-900 text-slate-100">
       <div className="flex items-center justify-between border-b border-navy-800 px-5 py-4">
@@ -162,23 +154,13 @@ export function AppShell({
 
       <div className="border-t border-navy-800 p-4">
         <div className="rounded-lg bg-navy-950/60 p-3">
-          <div className="text-xs text-slate-400">{dict.nav.signedInAs}</div>
-          <div className="mt-0.5 truncate text-sm font-semibold text-white">
-            {user.name}
+          <div className="text-xs font-semibold text-white">
+            {dict.brand.company}
           </div>
-          <div className="truncate text-xs text-slate-400">{user.email}</div>
-          <div className="mt-2 inline-flex items-center rounded-full bg-blue-500/20 px-2 py-0.5 text-[11px] font-semibold text-blue-300">
-            {dict.roles[user.role]}
+          <div className="mt-0.5 text-[11px] text-slate-400">
+            Rădăuți · Internal IT Portal
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-navy-700 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-navy-800 hover:text-white transition-colors"
-        >
-          <LogOut className="h-4 w-4" />
-          {dict.nav.logout}
-        </button>
       </div>
     </div>
   );
